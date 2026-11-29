@@ -89,3 +89,71 @@ python -m unittest discover -s tests -v
 > 这是一个独立实现的最小 agent harness：模型只负责决策，harness 负责把工具调用翻译成真实的网络请求，再把结果送回模型；同时用 session 保存消息和工具留痕，支持分叉和快照。代码全部原创，没有复制现成框架源码。
 
 > 注意：演示时不要打开 `.env` 给老师看，里面是本地 API Key。仓库本身不包含真实密钥。
+
+---
+
+## 附：在 VMware 虚拟机里运行（Ubuntu / Debian）
+
+打开虚拟机终端，按顺序复制粘贴：
+
+```bash
+sudo apt update
+sudo apt install -y python3 python3-pip python3-venv git
+git clone https://github.com/zjy0626480/dsh-mini-agent.git
+cd dsh-mini-agent
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
+nano .env
+```
+
+在 `nano` 里把第一行改成你自己的密钥：
+
+```text
+DEEPSEEK_API_KEY=sk-你的真实密钥
+```
+
+按 `Ctrl+O` 回车保存，`Ctrl+X` 退出。然后：
+
+```bash
+python -m dsh
+```
+
+输入演示问题：
+
+```text
+用 web_search 查 Python 3.13 的发布日期，再用 web_fetch 打开官网确认
+```
+
+退出虚拟环境：`deactivate`。
+
+### CentOS / Rocky 虚拟机
+
+把安装命令换成：
+
+```bash
+sudo dnf install -y python3 python3-pip git
+python3 -m venv .venv    # 若提示缺 python3-venv，先 sudo dnf install python3-virtualenv
+```
+
+其余命令相同。
+
+### 虚拟机里 clone 失败怎么办
+
+如果虚拟机访问 GitHub 不通，就在宿主机把项目文件夹复制到虚拟机的共享目录，然后：
+
+```bash
+cd /mnt/hgfs/你的共享目录/dsh-mini-agent
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+python -m dsh
+```
+
+或者在虚拟机浏览器下载 ZIP：
+
+```text
+https://github.com/zjy0626480/dsh-mini-agent/archive/refs/heads/main.zip
+```
+
+解压后进入 `dsh-mini-agent-main` 目录，按上面的 venv / pip / `.env` 步骤继续。
