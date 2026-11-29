@@ -105,6 +105,16 @@ python -m unittest discover -s tests -v
 
 ## 推送到 GitHub（SSH）
 
+如果不想操作网页，只要有一个带 `repo` 权限的 GitHub Personal Access Token，可以一键完成建仓库、添加 SSH key 和推送：
+
+```bash
+GITHUB_TOKEN=你的token python scripts/publish.py dsh-mini-agent
+```
+
+token 只从环境变量读取，不会写进任何文件。
+
+手动方式如下：
+
 ```bash
 ssh-keygen -t ed25519 -C "你的GitHub邮箱" -f ~/.ssh/id_ed25519_dsh -N ""
 cat ~/.ssh/id_ed25519_dsh.pub
