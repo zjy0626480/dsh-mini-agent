@@ -129,6 +129,8 @@ git branch -M main
 git push -u origin main
 ```
 
+如果 `ssh -T git@github.com` 提示 22 端口连接被拒，改用 GitHub 的 443 端口：在 `~/.ssh/config` 的 `Host github.com` 下写成 `HostName ssh.github.com` 和 `Port 443`，其余命令不变。
+
 ## 隐私说明
 
 API Key 只通过环境变量或本地 `.env` 读取，不会进入消息历史、工具结果或快照文件。提交前请确认没有把 `.env` 加入版本库。
