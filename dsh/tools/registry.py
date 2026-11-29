@@ -46,7 +46,11 @@ def build_default_registry(settings: Settings) -> ToolRegistry:
     registry = ToolRegistry()
 
     def run_search(query: str, limit: int | None = None) -> ToolResult:
-        return search(query, limit=limit or settings.search_limit)
+        return search(
+            query,
+            limit=limit or settings.search_limit,
+            backends=settings.search_backends,
+        )
 
     def run_fetch(url: str, max_chars: int | None = None) -> ToolResult:
         return fetch(url, max_chars=max_chars or settings.fetch_chars)

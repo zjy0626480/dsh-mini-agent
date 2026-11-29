@@ -1,11 +1,13 @@
-"""web_search: query a search engine result page and extract links.
+"""web_search: merge results from multiple search backends.
 
-DuckDuckGo is the primary source. If it is blocked or throttled, the tool
-falls back to Bing so the agent still works behind restrictive networks.
+Supported backends: DuckDuckGo HTML and Bing. Results from every backend are
+merged, de-duplicated by URL and tagged with their source. Backends can be
+configured with DSH_SEARCH_BACKENDS, e.g. "bing,duckduckgo".
 """
 
 from __future__ import annotations
 
+import os
 from urllib.parse import parse_qs, urlparse
 
 import requests
@@ -21,8 +23,9 @@ USER_AGENT = (
 )
 
 TOOL_DESCRIPTION = (
-    "Search the web for a short query and return the top result titles, URLs "
-    "and snippets. Use it for fresh facts, news or unfamiliar terms."
+    "Search the web with multiple backends (DuckDuckGo and Bing) and return "
+    "deduplicated titles, URLs and snippets. Use it for fresh facts, news or "
+    "unfamiliar terms."
 )
 
 TOOL_PARAMETERS = {
@@ -51,13 +54,15 @@ def _unwrap_ddg_link(href: str) -> str:
     return href
 
 
-def _format(items: list[dict[str, str]], engine: str) -> ToolResult:
+def _format(items: list[dict[str, str]], engines: str) -> ToolResult:
     lines = []
     for index, item in enumerate(items, 1):
+        source = item.get("source", "")
+        suffix = f"  [{source}]" if source else ""
         lines.append(
-            f"{index}. {item['title']}\n   URL: {item['url']}\n   摘要: {item['snippet']}"
+            f"{index}. {item['title']}{suffix}\n   URL: {item['url']}\n   摘要: {item['snippet']}"
         )
-    return ToolResult(True, "\n".join(lines), {"results": items, "engine": engine})
+    return ToolResult(True, "\n".join(lines), {"results": items, "engine": engines})
 
 
 def _search_duckduckgo(query: str, limit: int, timeout: float) -> ToolResult:
@@ -90,7 +95,11 @@ def _search_duckduckgo(query: str, limit: int, timeout: float) -> ToolResult:
                 else "",
             }
         )
-    return _format(items, "duckduckgo") if items else ToolResult(False, "DuckDuckGo 无结果")
+    return (
+        ToolResult(True, "", {"results": items})
+        if items
+        else ToolResult(False, "DuckDuckGo 无结果")
+    )
 
 
 def _search_bing(query: str, limit: int, timeout: float) -> ToolResult:
@@ -121,26 +130,74 @@ def _search_bing(query: str, limit: int, timeout: float) -> ToolResult:
                 else "",
             }
         )
-    return _format(items, "bing") if items else ToolResult(False, "Bing 无结果")
+    return (
+        ToolResult(True, "", {"results": items})
+        if items
+        else ToolResult(False, "Bing 无结果")
+    )
 
 
-def search(query: str, limit: int = 5, timeout: float = 15.0) -> ToolResult:
+BACKENDS = {
+    "duckduckgo": _search_duckduckgo,
+    "bing": _search_bing,
+}
+
+
+def _normalise_backends(value) -> list[str]:
+    if isinstance(value, str):
+        names = [part.strip().lower() for part in value.split(",") if part.strip()]
+    elif isinstance(value, (list, tuple)):
+        names = [str(part).strip().lower() for part in value]
+    else:
+        names = []
+    valid = [name for name in names if name in BACKENDS]
+    return valid or ["duckduckgo", "bing"]
+
+
+def search(
+    query: str,
+    limit: int = 5,
+    timeout: float = 15.0,
+    backends: str | list[str] | None = None,
+) -> ToolResult:
     query = (query or "").strip()
     if not query:
         return ToolResult(False, "搜索关键词为空，请提供 query。")
 
     limit = max(1, min(int(limit or 5), 10))
-    primary = _search_duckduckgo(query, limit, timeout)
-    if primary.ok:
-        return primary
-
-    fallback = _search_bing(query, limit, timeout)
-    if fallback.ok:
-        return fallback
-
-    return ToolResult(
-        False,
-        "两个搜索源都没有返回可解析结果（可能被限流或关键词无匹配）。"
-        "请换一个关键词，或稍后重试。"
-        f" DuckDuckGo: {primary.content[:120]} | Bing: {fallback.content[:120]}",
+    chosen = _normalise_backends(
+        backends or os.environ.get("DSH_SEARCH_BACKENDS", "duckduckgo,bing")
     )
+
+    collected: list[dict[str, str]] = []
+    seen: set[str] = set()
+    used: list[str] = []
+    errors: list[str] = []
+
+    for name in chosen:
+        backend_result = BACKENDS[name](query, limit, timeout)
+        if not backend_result.ok:
+            errors.append(f"{name}: {backend_result.content[:120]}")
+            continue
+        used.append(name)
+        for item in backend_result.data.get("results", []):
+            key = (item.get("url") or item.get("title") or "").rstrip("/").lower()
+            if not key or key in seen:
+                continue
+            seen.add(key)
+            tagged = dict(item)
+            tagged["source"] = name
+            collected.append(tagged)
+            if len(collected) >= limit:
+                break
+        if len(collected) >= limit:
+            break
+
+    if not collected:
+        return ToolResult(
+            False,
+            "所有搜索后端都没有返回可用结果。"
+            + (" | ".join(errors) if errors else "请换一个关键词后重试。"),
+        )
+
+    return _format(collected[:limit], "+".join(used))

@@ -6,7 +6,7 @@
 
 - 命令行聊天，支持多轮上下文；
 - DeepSeek OpenAI 兼容接口 + function calling；
-- 两个联网工具：`web_search`（DuckDuckGo 网页版，失败自动切 Bing 兜底）、`web_fetch`（抓取并提取正文）；
+- 两个联网工具：`web_search`（DuckDuckGo + Bing 多后端融合、URL 去重、来源标注）、`web_fetch`（抓取并提取正文）；
 - 会话最小能力：创建、分叉、工具调用留痕、快照保存/恢复；
 - 离线单元测试，不依赖网络和 API Key。
 
@@ -48,6 +48,25 @@ DEEPSEEK_MODEL=deepseek-chat
 ```
 
 `.env` 已加入 `.gitignore`，不会被提交到 GitHub。
+
+### 多搜索后端融合
+
+`web_search` 默认依次调用 DuckDuckGo 和 Bing，把两边结果合并、按 URL 去重，并标注每条结果的来源。顺序和启用的后端可用环境变量调整：
+
+```bash
+DSH_SEARCH_BACKENDS=bing,duckduckgo
+```
+
+单个后端被限流或阻塞时会自动跳过，不影响其他后端返回结果。
+
+### 使用 agent2api 反代
+
+代码只依赖 OpenAI 兼容的 `/chat/completions` 接口。如果用 agent2api 之类的反代管理 token，把 `.env` 里的地址指向反代即可，不需要改代码：
+
+```bash
+DEEPSEEK_BASE_URL=http://127.0.0.1:你的反代端口/v1
+DEEPSEEK_API_KEY=反代要求的key
+```
 
 ## 使用
 

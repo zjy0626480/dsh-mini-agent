@@ -84,7 +84,18 @@ python -m unittest discover -s tests -v
 | `dsh/cli.py` | 命令行聊天与斜杠命令 |
 | `dsh/llm.py` | DeepSeek OpenAI 兼容接口调用 |
 
-## 6. 一句话总结（可以直接说）
+## 6. 老师检查项对照
+
+| 检查项 | 本仓库对应 |
+|---|---|
+| GitHub/Gitee 开源、可互相学习和 star | 公开仓库 https://github.com/zjy0626480/dsh-mini-agent |
+| 命令行聊天形式 | `python -m dsh`，多轮对话 + 斜杠命令 |
+| web-search / web-fetch 开发进度 | `dsh/tools/web_search.py`、`dsh/tools/web_fetch.py`，均有单元测试 |
+| 多 search backend 融合 | web_search 聚合 DuckDuckGo + Bing，URL 去重、来源标注；`DSH_SEARCH_BACKENDS=bing,duckduckgo` 可调顺序 |
+| GitHub 公开链接 | 同上，已确认 `private=False` |
+| token / agent2api 反代 | `.env` 中把 `DEEPSEEK_BASE_URL` 指向反代地址即可，代码无需修改 |
+
+## 7. 一句话总结（可以直接说）
 
 > 这是一个独立实现的最小 agent harness：模型只负责决策，harness 负责把工具调用翻译成真实的网络请求，再把结果送回模型；同时用 session 保存消息和工具留痕，支持分叉和快照。代码全部原创，没有复制现成框架源码。
 

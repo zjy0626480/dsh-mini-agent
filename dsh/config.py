@@ -39,6 +39,7 @@ class Settings:
     timeout: float = 30.0
     max_rounds: int = 8
     search_limit: int = 5
+    search_backends: str = "duckduckgo,bing"
     fetch_chars: int = 6000
     snapshot_dir: Path = Path("snapshots")
 
@@ -72,6 +73,7 @@ def settings_from_env(
         timeout=float(os.environ.get("DSH_TIMEOUT", "30") or 30),
         max_rounds=_int("DSH_MAX_ROUNDS", 8),
         search_limit=_int("DSH_SEARCH_LIMIT", 5),
+        search_backends=os.environ.get("DSH_SEARCH_BACKENDS", "duckduckgo,bing").strip(),
         fetch_chars=_int("DSH_FETCH_CHARS", 6000),
         snapshot_dir=Path(os.environ.get("DSH_SNAPSHOT_DIR", "snapshots")),
     )

@@ -48,6 +48,29 @@ class ToolTests(unittest.TestCase):
         self.assertEqual(result.data["engine"], "bing")
         self.assertEqual(result.data["results"][0]["url"], "https://example.org/a")
 
+    def test_search_merges_backends_and_dedupes(self):
+        ddg_html = """
+        <div class="result">
+          <a class="result__a" href="https://example.com/page">DDG Page</a>
+          <a class="result__snippet">from ddg</a>
+        </div>
+        """
+        bing_html = """
+        <li class="b_algo"><h2><a href="https://example.com/page">Same Page</a></h2>
+        <div class="b_caption"><p>duplicate</p></div></li>
+        <li class="b_algo"><h2><a href="https://example.org/b">Bing Page</a></h2>
+        <div class="b_caption"><p>from bing</p></div></li>
+        """
+        responses = [_response(ddg_html), _response(bing_html)]
+        with patch("dsh.tools.web_search.requests.get", side_effect=responses):
+            result = search("fusion", limit=3)
+        self.assertTrue(result.ok)
+        self.assertEqual(result.data["engine"], "duckduckgo+bing")
+        urls = [item["url"] for item in result.data["results"]]
+        self.assertEqual(urls, ["https://example.com/page", "https://example.org/b"])
+        sources = {item["source"] for item in result.data["results"]}
+        self.assertEqual(sources, {"duckduckgo", "bing"})
+
     def test_fetch_extracts_text_and_drops_scripts(self):
         html = """
         <html><head><title>标题</title><style>x{}</style></head>
