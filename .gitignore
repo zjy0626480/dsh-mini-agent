@@ -1,0 +1,21 @@
+# secrets
+.env
+*.env
+!.env.example
+
+# python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+
+# snapshots generated at runtime
+snapshots/
+
+# editor / os
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
