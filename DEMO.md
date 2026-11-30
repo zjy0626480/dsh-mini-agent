@@ -1,54 +1,70 @@
-# 课堂演示脚本（5 分钟）
+# 课堂演示流程（按老师 5 条检查项顺序）
 
-## 1. 先打开仓库给老师看
+> 全程用**本机**演示，不需要打开虚拟机。仓库：https://github.com/zjy0626480/dsh-mini-agent
 
-浏览器打开：
+## 演示前准备（1 分钟）
 
-https://github.com/zjy0626480/dsh-mini-agent
+1. 打开浏览器，登录 GitHub，停留在仓库页面：https://github.com/zjy0626480/dsh-mini-agent
+2. 打开本机 PowerShell：`Win+R` → 输入 `powershell` → 回车。
+3. 进入项目目录（后面所有命令都在这里执行）：
 
-给老师看三处：
+```powershell
+cd "C:\Users\朱佳一\WorkBuddy\2026-11-29-16-27-19"
+```
 
-- **README.md**：项目说明、目录结构、使用方法、斜杠命令表；
-- **文件树**：`dsh/`（核心代码）、`tests/`（10 个单测）、`scripts/publish.py`（发布脚本）；
-- **Commits**：4 次提交 `51adbe4` / `5ce518e` / `c60e3c0` / `18bac85`，说明是逐步开发完成的。
+> 也可以直接双击项目文件夹里的 `START_CHAT.bat`，它会自动进入目录并启动聊天。
+> **不要打开 `.env` 给老师看**，里面是本地 API Key。
 
-如果老师要在自己机器上运行，clone 地址：
+---
+
+## 检查项 1：GitHub 开源、可互相学习和 star
+
+**给老师看：**
+
+- 仓库页面：https://github.com/zjy0626480/dsh-mini-agent
+- 点右上角 **Star**，说明同学之间可以互相 star；
+- 点 **Code** 标签，看文件树：`dsh/`、`tests/`、`scripts/`、`README.md`；
+- 点 **Commits**，看 8 次提交：`51adbe4` → `5ce518e` → `c60e3c0` → `18bac85` → `bc1f68a` → `9e73c9b` → `730b987` → `a57f225`，说明是逐步开发的。
+
+**给老师 clone 的命令（老师自己跑）：**
 
 ```bash
 git clone https://github.com/zjy0626480/dsh-mini-agent.git
 cd dsh-mini-agent
 python -m pip install -r requirements.txt
 cp .env.example .env
-# 在 .env 里填入自己的 DEEPSEEK_API_KEY
+# 在 .env 里填自己的 DEEPSEEK_API_KEY
 ```
 
-## 2. 本地演示聊天（重点）
+---
 
-在项目目录执行：
+## 检查项 2：命令行聊天形式
 
-```bash
+**在 PowerShell 里启动：**
+
+```powershell
 python -m dsh
 ```
 
-然后输入这句，能同时触发两个工具：
+看到 `你:` 提示符后，输入：
 
 ```text
 用 web_search 查 Python 3.13 的发布日期，再用 web_fetch 打开官网确认
 ```
 
-屏幕上会出现类似：
+**屏幕上依次出现：**
 
 ```text
-[tool OK] web_search({'query': 'Python 3.13 release date'}) 10817ms
-[tool OK] web_fetch({'url': 'https://www.python.org/downloads/release/python-3130/', ...}) 376ms
-Python 3.13.0 正式版于 2024 年 10 月 7 日发布（来源：python.org 官方发布页）。
+[tool OK] web_search({'query': 'Python 3.13 release date', 'limit': 5}) 14秒左右
+[tool OK] web_fetch({'url': 'https://www.python.org/downloads/release/python-3130/', ...}) 1~2秒
+Python 3.13.0 正式版发布于 2024 年 10 月 7 日（来源：python.org 官方发布页）
 ```
 
-这就证明了 agent-loop 是完整的：模型发工具调用 → harness 真去联网 → 结果回灌模型 → 模型给最终答案。
+**讲解话术：**
 
-## 3. 演示会话能力
+> 模型自己决定要调用工具，harness 把工具调用翻译成真实的 HTTP 请求，把结果回灌给模型，模型再给最终答案。这就是完整的 agent-loop。
 
-在同一个聊天里依次输入：
+**继续在同一个聊天里演示斜杠命令：**
 
 ```text
 /tools
@@ -58,113 +74,152 @@ Python 3.13.0 正式版于 2024 年 10 月 7 日发布（来源：python.org 官
 /exit
 ```
 
-对应讲解：
+- `/tools`：列出 `web_search`、`web_fetch` 两个工具；
+- `/history`：显示消息序列和工具调用留痕；
+- `/fork`：分叉独立会话，不污染原会话；
+- `/snapshot demo`：快照写入 `snapshots/demo.json`。
 
-- `/tools`：工具注册表里有两个工具；
-- `/history`：消息序列和工具调用留痕；
-- `/fork`：分叉出独立会话，不污染原会话；
-- `/snapshot demo`：快照写入 `snapshots/demo.json`，可断点恢复。
+也可以一次性提问、不进入交互：
 
-## 4. 演示测试
-
-```bash
-python -m unittest discover -s tests -v
+```powershell
+python -m dsh "用 web_search 查一下 Python 3.13 的发布日期"
 ```
-
-预期输出 `Ran 10 tests ... OK`。说明搜索解析、正文提取、agent-loop、会话快照都有离线测试覆盖，不联网也能跑。
-
-## 5. 老师问代码在哪，指这几个文件
-
-| 文件 | 讲什么 |
-|---|---|
-| `dsh/agent.py` | agent-loop：模型 → 工具 → 结果 → 下一轮 |
-| `dsh/session.py` | 会话创建 / 分叉 / 工具留痕 / 快照 |
-| `dsh/tools/web_search.py` | DuckDuckGo 优先、Bing 兜底的搜索工具 |
-| `dsh/tools/web_fetch.py` | 抓取网页并提取正文 |
-| `dsh/cli.py` | 命令行聊天与斜杠命令 |
-| `dsh/llm.py` | DeepSeek OpenAI 兼容接口调用 |
-
-## 6. 老师检查项对照
-
-| 检查项 | 本仓库对应 |
-|---|---|
-| GitHub/Gitee 开源、可互相学习和 star | 公开仓库 https://github.com/zjy0626480/dsh-mini-agent |
-| 命令行聊天形式 | `python -m dsh`，多轮对话 + 斜杠命令 |
-| web-search / web-fetch 开发进度 | `dsh/tools/web_search.py`、`dsh/tools/web_fetch.py`，均有单元测试 |
-| 多 search backend 融合 | web_search 聚合 DuckDuckGo + Bing，URL 去重、来源标注；`DSH_SEARCH_BACKENDS=bing,duckduckgo` 可调顺序 |
-| GitHub 公开链接 | 同上，已确认 `private=False` |
-| token / agent2api 反代 | `.env` 中把 `DEEPSEEK_BASE_URL` 指向反代地址即可，代码无需修改 |
-
-## 7. 一句话总结（可以直接说）
-
-> 这是一个独立实现的最小 agent harness：模型只负责决策，harness 负责把工具调用翻译成真实的网络请求，再把结果送回模型；同时用 session 保存消息和工具留痕，支持分叉和快照。代码全部原创，没有复制现成框架源码。
-
-> 注意：演示时不要打开 `.env` 给老师看，里面是本地 API Key。仓库本身不包含真实密钥。
 
 ---
 
-## 附：在 VMware 虚拟机里运行（Ubuntu / Debian）
+## 检查项 3：web-search / web-fetch 开发进度 + 多 search backend 融合
 
-打开虚拟机终端，按顺序复制粘贴：
+### 3.1 指代码给老师看
+
+| 文件 | 讲什么 |
+|---|---|
+| `dsh/tools/web_search.py:68` | DuckDuckGo 后端实现 |
+| `dsh/tools/web_search.py:105` | Bing 后端实现 |
+| `dsh/tools/web_search.py:140` | `BACKENDS` 后端注册表 |
+| `dsh/tools/web_search.py:173` | 多后端并行调用、按 URL 去重、标注来源 |
+| `dsh/tools/web_fetch.py:40` | 抓网页、用 BeautifulSoup 抽正文、去脚本样式、截断保护 |
+| `dsh/agent.py:35` | agent-loop |
+| `dsh/session.py` | 创建 / 分叉 / 留痕 / 快照 |
+| `dsh/cli.py` | 命令行聊天 |
+
+### 3.2 跑离线测试（证明不是嘴上说）
+
+```powershell
+python -m unittest discover -s tests -v
+```
+
+预期结尾：`Ran 11 tests ... OK`。覆盖搜索解析、正文提取、多后端融合去重、agent-loop、会话快照。
+
+### 3.3 现场演示多后端融合
+
+```powershell
+python -c "from dsh.tools.web_search import search; r=search('Python 3.13 release date', limit=5); print('engine=', r.data.get('engine')); [print(i+1, '['+x.get('source','?')+']', x['title'][:50]) for i,x in enumerate(r.data.get('results',[])[:5])]"
+```
+
+真实输出（本机代理把 DuckDuckGo 挡成 502，所以由 Bing 后端返回；融合逻辑仍会同时请求两个后端并去重）：
+
+```text
+engine= bing
+1 [bing] Welcome to Python .org
+2 [bing] Download Python | Python .org
+3 [bing] Python 3.15.2 documentation
+```
+
+**讲解话术：**
+
+> `web_search` 不是只调一个搜索源，而是同时请求 DuckDuckGo 和 Bing，按 URL 去重后合并，每条结果带 `[来源]` 标签。后端顺序可用 `DSH_SEARCH_BACKENDS` 配置；在当前网络下 DuckDuckGo 被代理拦截，Bing 兜底，所以结果标 `[bing]`。单测里覆盖了双后端融合和去重。
+
+演示后端顺序可配：
+
+```powershell
+$env:DSH_SEARCH_BACKENDS="bing,duckduckgo"
+python -c "from dsh.config import settings_from_env; print(settings_from_env().search_backends)"
+Remove-Item Env:\DSH_SEARCH_BACKENDS
+```
+
+输出：`bing,duckduckgo`。
+
+### 3.4 现场演示 web_fetch
+
+```powershell
+python -c "from dsh.tools.web_fetch import fetch; r=fetch('https://www.python.org/downloads/release/python-3130/', max_chars=300); print('OK' if r.ok else 'FAIL'); print(r.content[:260])"
+```
+
+会打印官网正文，包含 `Release date: Oct. 7, 2024`。
+
+---
+
+## 检查项 4：GitHub 公开链接（供查重）
+
+把这条链接发给老师：
+
+```text
+https://github.com/zjy0626480/dsh-mini-agent
+```
+
+**说明：**
+
+- 公开仓库，API 已确认 `private=False`；
+- 25 个文件全部可见，老师可直接 clone 后做代码查重；
+- 仓库里没有真实 API Key：`.env` 已被 `.gitignore` 忽略，`.env.example` 里只有占位符；
+- 代码为独立原创实现，未复制任何现成框架的源码。
+
+---
+
+## 检查项 5：token / agent2api 反代
+
+**指给老师看这三处：**
+
+1. `.env.example`：
+
+```text
+DEEPSEEK_BASE_URL=https://api.deepseek.com/v1
+DEEPSEEK_API_KEY=sk-在这里填你的密钥
+```
+
+2. `dsh/config.py:71`：从环境变量读 `DEEPSEEK_BASE_URL`。
+
+3. `README.md` 的「使用 agent2api 反代」小节。
+
+**现场演示：换反代地址无需改代码**
+
+```powershell
+$env:DEEPSEEK_BASE_URL="http://127.0.0.1:8080/v1"
+python -c "from dsh.config import settings_from_env; print('base_url =', settings_from_env().base_url)"
+Remove-Item Env:\DEEPSEEK_BASE_URL
+```
+
+输出：`base_url = http://127.0.0.1:8080/v1`。
+
+**讲解话术：**
+
+> 只要把 `DEEPSEEK_BASE_URL` 指向 agent2api 反代地址、`DEEPSEEK_API_KEY` 填反代要求的 key，代码一行都不用改。这样 token 问题可以用反代解决。
+
+---
+
+## 收尾一句话总结（可以直接说）
+
+> 这是一个独立实现的最小 agent harness：模型只负责决策，harness 负责把工具调用翻译成真实网络请求，再把结果回灌模型；同时用 session 保存消息和工具留痕，支持分叉和快照。web_search 聚合多个搜索后端并去重，web_fetch 抽取网页正文；模型接口通过环境变量配置，可接反代。代码全部原创。
+
+---
+
+## 附：如果老师坚持要在虚拟机里演示（可选）
+
+虚拟机终端里按顺序执行：
 
 ```bash
-sudo apt update
-sudo apt install -y python3 python3-pip python3-venv git
 git clone https://github.com/zjy0626480/dsh-mini-agent.git
 cd dsh-mini-agent
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-cp .env.example .env
-nano .env
-```
-
-在 `nano` 里把第一行改成你自己的密钥：
-
-```text
-DEEPSEEK_API_KEY=sk-你的真实密钥
-```
-
-按 `Ctrl+O` 回车保存，`Ctrl+X` 退出。然后：
-
-```bash
-python -m dsh
-```
-
-输入演示问题：
-
-```text
-用 web_search 查 Python 3.13 的发布日期，再用 web_fetch 打开官网确认
-```
-
-退出虚拟环境：`deactivate`。
-
-### CentOS / Rocky 虚拟机
-
-把安装命令换成：
-
-```bash
-sudo dnf install -y python3 python3-pip git
-python3 -m venv .venv    # 若提示缺 python3-venv，先 sudo dnf install python3-virtualenv
-```
-
-其余命令相同。
-
-### 虚拟机里 clone 失败怎么办
-
-如果虚拟机访问 GitHub 不通，就在宿主机把项目文件夹复制到虚拟机的共享目录，然后：
-
-```bash
-cd /mnt/hgfs/你的共享目录/dsh-mini-agent
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
+cp .env.example .env
+nano .env          # 填入自己的 DEEPSEEK_API_KEY，Ctrl+O 保存，Ctrl+X 退出
 python -m dsh
 ```
 
-或者在虚拟机浏览器下载 ZIP：
+Ubuntu / Debian 若缺依赖：`sudo apt install -y python3 python3-pip python3-venv git`；
+CentOS / Rocky：`sudo dnf install -y python3 python3-pip git`。
 
-```text
-https://github.com/zjy0626480/dsh-mini-agent/archive/refs/heads/main.zip
-```
+虚拟机 clone 失败时：在宿主机下载 ZIP（`https://github.com/zjy0626480/dsh-mini-agent/archive/refs/heads/main.zip`）放进共享目录，或 `cd /mnt/hgfs/你的共享目录/dsh-mini-agent` 后从 venv 那步继续。
 
-解压后进入 `dsh-mini-agent-main` 目录，按上面的 venv / pip / `.env` 步骤继续。
+**注意**：截图里那台远程 SSH 机器 `web_fetch` 报 `fetch failed`，网络不稳；优先用本机演示。
