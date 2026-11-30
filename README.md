@@ -70,6 +70,8 @@ DEEPSEEK_API_KEY=反代要求的key
 
 ## 使用
 
+Windows 下可以直接**双击项目根目录的 `START_CHAT.bat`**，它会自动进入项目目录并启动聊天（前提是已配好 `.env`）。
+
 交互式聊天：
 
 ```bash
