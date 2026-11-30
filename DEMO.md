@@ -15,6 +15,26 @@ cd "C:\Users\朱佳一\WorkBuddy\2026-11-29-16-27-19"
 > 也可以直接双击项目文件夹里的 `START_CHAT.bat`，它会自动进入目录并启动聊天。
 > **不要打开 `.env` 给老师看**，里面是本地 API Key。
 
+### 想在 VS Code 里演示（和同学截图一样）
+
+注意：如果窗口左下角显示 `SSH: connect.nmb1.seetaloud.com`，说明 VS Code 连的是**远程机器**，那里打开的是别的项目、`web_fetch` 也失败。要在 VS Code 里演示我们自己的 agent，按下面做：
+
+1. 点左下角绿色远程按钮 → **Close Remote Connection**，回到本地窗口。
+2. 菜单 **文件 → 打开文件夹**，选择：
+   ```text
+   C:\Users\朱佳一\WorkBuddy\2026-11-29-16-27-19
+   ```
+   也可以在本机 PowerShell 里执行：
+   ```powershell
+   code "C:\Users\朱佳一\WorkBuddy\2026-11-29-16-27-19"
+   ```
+3. 按 `` Ctrl+` ``（或菜单 **终端 → 新建终端**）打开集成终端。确认终端里不是 `root@SSH...`，而是本机路径。
+4. 在终端里输入：
+   ```powershell
+   python -m dsh
+   ```
+   然后像下面检查项 2 那样输入问题。左侧可以打开 `dsh/tools/web_search.py`，一边看代码一边看终端输出，效果就和同学截图一样。
+
 ---
 
 ## 检查项 1：GitHub 开源、可互相学习和 star
