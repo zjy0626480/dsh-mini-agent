@@ -4,6 +4,9 @@ from __future__ import annotations
 
 from ..config import Settings
 from .base import ToolResult, ToolSpec
+from .get_time import TOOL_DESCRIPTION as TIME_DESC
+from .get_time import TOOL_PARAMETERS as TIME_PARAMS
+from .get_time import get_time
 from .web_fetch import TOOL_DESCRIPTION as FETCH_DESC
 from .web_fetch import TOOL_PARAMETERS as FETCH_PARAMS
 from .web_fetch import fetch
@@ -55,6 +58,9 @@ def build_default_registry(settings: Settings) -> ToolRegistry:
     def run_fetch(url: str, max_chars: int | None = None) -> ToolResult:
         return fetch(url, max_chars=max_chars or settings.fetch_chars)
 
+    registry.register(
+        ToolSpec("get_time", TIME_DESC, TIME_PARAMS, get_time)
+    )
     registry.register(
         ToolSpec("web_search", SEARCH_DESC, SEARCH_PARAMS, run_search)
     )

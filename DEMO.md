@@ -113,11 +113,13 @@ python -m dsh "用 web_search 查一下 Python 3.13 的发布日期"
 
 | 文件 | 讲什么 |
 |---|---|
-| `dsh/tools/web_search.py:68` | DuckDuckGo 后端实现 |
-| `dsh/tools/web_search.py:105` | Bing 后端实现 |
-| `dsh/tools/web_search.py:140` | `BACKENDS` 后端注册表 |
-| `dsh/tools/web_search.py:173` | 多后端并行调用、按 URL 去重、标注来源 |
+| `dsh/tools/web_search.py:103` | DuckDuckGo 后端实现 |
+| `dsh/tools/web_search.py:164` | Bing 后端实现 |
+| `dsh/tools/web_search.py:186` | `BACKENDS` 后端注册表 |
+| `dsh/tools/web_search.py:207` | RRF 融合：URL 去重、来源合并、按轮次交错 |
+| `dsh/tools/web_search.py:293` | 多后端并行调度与失败隔离 |
 | `dsh/tools/web_fetch.py:40` | 抓网页、用 BeautifulSoup 抽正文、去脚本样式、截断保护 |
+| `dsh/tools/get_time.py:37` | 时区时间工具，供时效性问题取时间基准 |
 | `dsh/agent.py:35` | agent-loop |
 | `dsh/session.py` | 创建 / 分叉 / 留痕 / 快照 |
 | `dsh/cli.py` | 命令行聊天 |
@@ -128,12 +130,12 @@ python -m dsh "用 web_search 查一下 Python 3.13 的发布日期"
 python -m unittest discover -s tests -v
 ```
 
-预期结尾：`Ran 11 tests ... OK`。覆盖搜索解析、正文提取、多后端融合去重、agent-loop、会话快照。
+预期结尾：`Ran 12 tests ... OK`。覆盖搜索解析、正文提取、多后端融合去重、单后端故障隔离、agent-loop、会话快照。
 
 ### 3.3 现场演示多后端融合
 
 ```powershell
-python -c "from dsh.tools.web_search import search; r=search('Python 3.13 release date', limit=5); print('engine=', r.data.get('engine')); [print(i+1, '['+x.get('source','?')+']', x['title'][:50]) for i,x in enumerate(r.data.get('results',[])[:5])]"
+python -c "from dsh.tools.web_search import search; r=search('Python 3.13 release date', limit=5); print('engine=', r.data.get('engine')); [print(i+1, '['+'/'.join(x.get('sources',[]))+']', x['title'][:50]) for i,x in enumerate(r.data.get('results',[])[:5])]; print({k:(v['ok'],v['count'],v['ms']) for k,v in r.data.get('backends',{}).items()})"
 ```
 
 真实输出（本机代理把 DuckDuckGo 挡成 502，所以由 Bing 后端返回；融合逻辑仍会同时请求两个后端并去重）：
@@ -143,11 +145,14 @@ engine= bing
 1 [bing] Welcome to Python .org
 2 [bing] Download Python | Python .org
 3 [bing] Python 3.15.2 documentation
+4 [bing] Python 基础教程 | 菜鸟教程
+5 [bing] 欢迎来到 Python - Python 编程语言
+{'bing': (True, 5, 1135), 'duckduckgo': (False, 0, 6035)}
 ```
 
 **讲解话术：**
 
-> `web_search` 不是只调一个搜索源，而是同时请求 DuckDuckGo 和 Bing，按 URL 去重后合并，每条结果带 `[来源]` 标签。后端顺序可用 `DSH_SEARCH_BACKENDS` 配置；在当前网络下 DuckDuckGo 被代理拦截，Bing 兜底，所以结果标 `[bing]`。单测里覆盖了双后端融合和去重。
+> `web_search` 不是只调一个搜索源，而是同时请求 DuckDuckGo 和 Bing，两个请求并行发出、互不阻塞。返回后先按归一化 URL 去重，同一页面合并来源，再用 RRF（`1/(60+rank)`）算融合分，并按轮次从各后端交错取结果，保证每个后端都有代表结果。上面这组输出里 DuckDuckGo 被代理拦截、6 秒后标记失败，Bing 的 5 条结果照常返回，说明单后端故障不会拖垮整次搜索；耗时和错误都在 `backends` 字段里。单测覆盖了融合去重和单后端故障隔离。
 
 演示后端顺序可配：
 

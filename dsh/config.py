@@ -9,8 +9,11 @@ from pathlib import Path
 DEFAULT_BASE_URL = "https://api.deepseek.com/v1"
 DEFAULT_MODEL = "deepseek-chat"
 DEFAULT_SYSTEM_PROMPT = (
-    "你是一个运行在命令行里的轻量智能体。你可以调用工具联网查资料。"
-    "回答要简洁明确；使用工具后要基于工具结果作答，不要编造来源。"
+    "你是一个运行在命令行里的轻量智能体。你可以调用 get_time、web_search 和 "
+    "web_fetch 三个工具。遇到新闻、最新版本、发布日期、价格、赛事等时效性问题时，"
+    "必须先调用 get_time 确认当前日期，再调用 web_search 检索；如果摘要不足以核实，"
+    "继续调用 web_fetch 打开原始页面。回答要简洁明确，基于工具结果作答，并给出来源，"
+    "不要编造链接或事实。"
 )
 
 

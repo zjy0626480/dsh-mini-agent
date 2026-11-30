@@ -25,15 +25,19 @@ class ToolTests(unittest.TestCase):
           <a class="result__snippet">A useful snippet</a>
         </div>
         """
-        with patch("dsh.tools.web_search.requests.get", return_value=_response(html)):
-            result = search("example", limit=3)
+        with patch(
+            "dsh.tools.web_search.requests.get", return_value=_response(html)
+        ):
+            result = search("example", limit=3, backends="duckduckgo")
         self.assertTrue(result.ok)
         self.assertEqual(result.data["results"][0]["url"], "https://example.com/page")
         self.assertIn("Example Page", result.content)
 
     def test_search_reports_empty_results(self):
-        with patch("dsh.tools.web_search.requests.get", return_value=_response("<html></html>")):
-            result = search("nothing")
+        with patch(
+            "dsh.tools.web_search.requests.get", return_value=_response("<html></html>")
+        ):
+            result = search("nothing", backends="duckduckgo")
         self.assertFalse(result.ok)
 
     def test_search_falls_back_to_bing(self):
@@ -41,9 +45,14 @@ class ToolTests(unittest.TestCase):
         <li class="b_algo"><h2><a href="https://example.org/a">Bing Title</a></h2>
         <div class="b_caption"><p>Bing snippet</p></div></li>
         """
-        responses = [_response("<html></html>"), _response(bing_html)]
-        with patch("dsh.tools.web_search.requests.get", side_effect=responses):
-            result = search("fallback")
+
+        def fake_get(url, **kwargs):
+            if "duckduckgo" in url:
+                return _response("<html></html>")
+            return _response(bing_html)
+
+        with patch("dsh.tools.web_search.requests.get", side_effect=fake_get):
+            result = search("fallback", backends=["duckduckgo", "bing"])
         self.assertTrue(result.ok)
         self.assertEqual(result.data["engine"], "bing")
         self.assertEqual(result.data["results"][0]["url"], "https://example.org/a")
@@ -61,15 +70,34 @@ class ToolTests(unittest.TestCase):
         <li class="b_algo"><h2><a href="https://example.org/b">Bing Page</a></h2>
         <div class="b_caption"><p>from bing</p></div></li>
         """
-        responses = [_response(ddg_html), _response(bing_html)]
-        with patch("dsh.tools.web_search.requests.get", side_effect=responses):
-            result = search("fusion", limit=3)
+
+        def fake_get(url, **kwargs):
+            if "duckduckgo" in url:
+                return _response(ddg_html)
+            return _response(bing_html)
+
+        with patch("dsh.tools.web_search.requests.get", side_effect=fake_get):
+            result = search("fusion", limit=3, backends=["duckduckgo", "bing"])
         self.assertTrue(result.ok)
         self.assertEqual(result.data["engine"], "duckduckgo+bing")
         urls = [item["url"] for item in result.data["results"]]
         self.assertEqual(urls, ["https://example.com/page", "https://example.org/b"])
-        sources = {item["source"] for item in result.data["results"]}
-        self.assertEqual(sources, {"duckduckgo", "bing"})
+        self.assertEqual(result.data["results"][0]["sources"], ["duckduckgo", "bing"])
+        self.assertEqual(result.data["results"][1]["sources"], ["bing"])
+
+    def test_search_survives_one_failing_backend(self):
+        def fake_get(url, **kwargs):
+            if "duckduckgo" in url:
+                raise RuntimeError("blocked")
+            return _response(
+                '<li class="b_algo"><h2><a href="https://example.net/x">Only Bing</a></h2></li>'
+            )
+
+        with patch("dsh.tools.web_search.requests.get", side_effect=fake_get):
+            result = search("resilient", backends=["duckduckgo", "bing"])
+        self.assertTrue(result.ok)
+        self.assertEqual(result.data["engine"], "bing")
+        self.assertTrue(any("duckduckgo" in error for error in result.data["errors"]))
 
     def test_fetch_extracts_text_and_drops_scripts(self):
         html = """

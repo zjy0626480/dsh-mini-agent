@@ -22,3 +22,7 @@ Thumbs.db
 
 # workspace agent memory
 .workbuddy/
+
+# local screenshots and VM staging copies
+_*.png
+vm_lab4/

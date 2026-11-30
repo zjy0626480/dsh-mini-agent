@@ -6,7 +6,7 @@
 
 - 命令行聊天，支持多轮上下文；
 - DeepSeek OpenAI 兼容接口 + function calling；
-- 两个联网工具：`web_search`（DuckDuckGo + Bing 多后端融合、URL 去重、来源标注）、`web_fetch`（抓取并提取正文）；
+- 三个工具：`get_time`（时区时间基准）、`web_search`（DuckDuckGo + Bing 并行检索、RRF 融合、URL 去重、来源标注）、`web_fetch`（抓取并提取正文）；
 - 会话最小能力：创建、分叉、工具调用留痕、快照保存/恢复；
 - 离线单元测试，不依赖网络和 API Key。
 
@@ -25,7 +25,8 @@ dsh/
     ├── base.py          ToolResult / ToolSpec
     ├── registry.py      工具注册表与默认工具装配
     ├── web_search.py    搜索工具
-    └── web_fetch.py     抓取工具
+    ├── web_fetch.py     抓取工具
+    └── get_time.py      时间工具
 tests/                   离线单元测试
 .env.example             配置模板
 ```
@@ -51,13 +52,20 @@ DEEPSEEK_MODEL=deepseek-chat
 
 ### 多搜索后端融合
 
-`web_search` 默认依次调用 DuckDuckGo 和 Bing，把两边结果合并、按 URL 去重，并标注每条结果的来源。顺序和启用的后端可用环境变量调整：
+`web_search` 会**并行**请求所有启用的后端，不会因为某一个后端先返回就提前结束：
+
+1. 每个后端独立抓取并解析标题、URL、摘要；
+2. 按归一化 URL 去重（去掉锚点、`utm_*` 等跟踪参数），同一页面保留一条并记录所有来源；
+3. 用 Reciprocal Rank Fusion 计算 `score = Σ 1/(60 + rank)`，再按轮次从各后端交错取结果，保证每个后端都有代表结果；
+4. 单个后端超时或被限流只标记失败，不影响其他后端，耗时和错误都记录在返回数据里。
+
+启用的后端可用环境变量调整：
 
 ```bash
 DSH_SEARCH_BACKENDS=bing,duckduckgo
 ```
 
-单个后端被限流或阻塞时会自动跳过，不影响其他后端返回结果。
+默认是 `duckduckgo,bing`；在本机网络下 DuckDuckGo 可能被代理拦截，此时结果会标注 `[bing]`，融合流程仍会并行请求两个后端。
 
 ### 使用 agent2api 反代
 
